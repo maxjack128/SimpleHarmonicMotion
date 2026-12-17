@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHM 簡諧運動物理實驗室</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+        .lab-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            padding: 20px;
+            background: #fff;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            max-width: 1150px;
+            width: 100%;
+        }
+        .page-title {
+            width: 100%;
+            text-align: center;
+            margin: 0 0 5px 0;
+            font-size: 1.35rem;
+            color: #222;
+        }
+        .canvas-column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 100%;
+        }
+        canvas {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #e5e7eb;
+            background: #fff;
+            border-radius: 10px;
+        }
+        .control-panel {
+            flex: 1;
+            min-width: 240px;
+            max-width: 280px;
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #e5e7eb;
+        }
+        .input-group label {
+            color: #222;
+            font-weight: bold;
+            font-size: 0.85em;
+            display: block;
+            margin-bottom: 3px;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        .input-group div {
+            margin-bottom: 10px;
+        }
+        .formula-display {
+            font-size: 0.85em;
+            background: #eef7ff;
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+            margin-bottom: 10px;
+            color: #333;
+            line-height: 1.6;
+        }
+        .data-card {
+            background: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            margin-bottom: 12px;
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+        .btn-update {
+            width: 100%;
+            padding: 10px;
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 6px;
+            font-size: 0.95em;
+        }
+        .btn-update:hover {
+            background: #0069d9;
+        }
+        .btn-play {
+            width: 100%;
+            padding: 10px;
+            background: #28a745;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.95em;
+        }
+        .btn-play:hover {
+            background: #218838;
+        }
+        .chart-column {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 100%;
+        }
+        .val-highlight {
+            color: #007bff;
+            font-weight: bold;
+        }
+        .error-msg {
+            color: #d9534f;
+            font-size: 0.8em;
+            min-height: 1.2em;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="lab-container">
+        <h1 class="page-title">簡諧運動（SHM）與等速圓周投影模擬</h1>
+
+        <div class="canvas-column">
+            <canvas id="circleCanvas" width="450" height="250"></canvas>
+            <canvas id="shmCanvas" width="450" height="150"></canvas>
+        </div>
+
+        <div class="control-panel">
+            <strong style="color: #000;">參數控制面板</strong>
+            <hr style="border: 0; border-top: 1px solid #ddd; margin: 8px 0 12px;">
+            <div class="input-group">
+                <div>
+                    <label for="mass">質量 m (kg)</label>
+                    <input type="number" id="mass" value="1.0" min="0.1" step="0.1">
+                </div>
+                <div>
+                    <label for="k_const">彈性係數 k (N/m)</label>
+                    <input type="number" id="k_const" value="10.0" min="0.5" step="1">
+                </div>
+                <div>
+                    <label for="radius">振幅 R (px，建議 20~90)</label>
+                    <input type="number" id="radius" value="60" min="15" max="90" step="5">
+                </div>
+                <div>
+                    <label for="phi">起始相位 θ₀ (deg)</label>
+                    <input type="number" id="phi" value="0" step="15">
+                </div>
+            </div>
+
+            <div class="formula-display">
+                <strong>動態參數：</strong><br>
+                ω = √(k/m) = <span id="val_omega" class="val-highlight">--</span> rad/s<br>
+                T = 2π/ω = <span id="val_period" class="val-highlight">--</span> s
+            </div>
+
+            <div class="data-card">
+                <div><span style="color:#d9534f;">●</span> <b>x:</b> <span id="out_x">--</span> px</div>
+                <div><span style="color:#0275d8;">●</span> <b>v:</b> <span id="out_v">--</span> px/s</div>
+                <div><span style="color:#f0ad4e;">●</span> <b>a:</b> <span id="out_a">--</span> px/s²</div>
+            </div>
+
+            <button id="updateBtn" class="btn-update">1. 更新參數 / 重設</button>
+            <button id="playBtn" class="btn-play">2. 播放 / 暫停</button>
+            <div id="errorMsg" class="error-msg"></div>
+        </div>
+
+        <div class="chart-column">
+            <canvas id="chartX" width="350" height="130"></canvas>
+            <canvas id="chartV" width="350" height="130"></canvas>
+            <canvas id="chartA" width="350" height="130"></canvas>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        const c1 = document.getElementById('circleCanvas'), ctx1 = c1.getContext('2d');
+        const c2 = document.getElementById('shmCanvas'), ctx2 = c2.getContext('2d');
+        const cxX = document.getElementById('chartX').getContext('2d');
+        const cxV = document.getElementById('chartV').getContext('2d');
+        const cxA = document.getElementById('chartA').getContext('2d');
+
+        const outX = document.getElementById('out_x');
+        const outV = document.getElementById('out_v');
+        const outA = document.getElementById('out_a');
+        const errorMsg = document.getElementById('errorMsg');
+
+        let m, k, R, phi, omega, period, t = 0;
+        let running = false;
+        let lastTime = null;
+        const centerX = 225, centerY = 135;
+        let history = [];
+
+        const V_SCALE = 0.35;
+        const A_SCALE = 0.07;
+        const MAX_ARROW = 85;
+
+        function init() {
+            const rawM = parseFloat(document.getElementById('mass').value);
+            const rawK = parseFloat(document.getElementById('k_const').value);
+            const rawR = parseFloat(document.getElementById('radius').value);
+            const rawPhi = parseFloat(document.getElementById('phi').value);
+
+            if (isNaN(rawM) || rawM <= 0 || isNaN(rawK) || rawK <= 0 || isNaN(rawR) || rawR <= 0 || isNaN(rawPhi)) {
+                errorMsg.innerText = "請輸入有效的正數（m, k, R 必須大於 0）";
+                return;
+            }
+            errorMsg.innerText = "";
+
+            m = rawM;
+            k = rawK;
+            R = Math.min(90, Math.max(15, rawR));
+            document.getElementById('radius').value = R;
+            phi = (rawPhi * Math.PI) / 180;
+
+            omega = Math.sqrt(k / m);
+            period = (2 * Math.PI) / omega;
+
+            document.getElementById('val_omega').innerText = omega.toFixed(2);
+            document.getElementById('val_period').innerText = period.toFixed(2);
+
+            t = 0;
+            history = [];
+            running = false;
+            lastTime = null;
+            updateReadouts();
+        }
+
+        function updateReadouts() {
+            const phase = omega * t + phi;
+            const x = R * Math.cos(phase);
+            const v = -R * omega * Math.sin(phase);
+            const a = -omega * omega * x;
+            outX.innerText = x.toFixed(1);
+            outV.innerText = v.toFixed(1);
+            outA.innerText = a.toFixed(1);
+        }
+
+        function drawArrow(ctx, x, y, angle, len, color, label) {
+            if (Math.abs(len) < 1.5) return;
+            const drawLen = Math.min(MAX_ARROW, Math.abs(len));
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.strokeStyle = ctx.fillStyle = color;
+            ctx.lineWidth = 2;
+            ctx.moveTo(0, 0);
+            ctx.lineTo(drawLen, 0);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(drawLen, 0);
+            ctx.lineTo(drawLen - 6, -3.5);
+            ctx.lineTo(drawLen - 6, 3.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            if (label) {
+                const lx = x + (drawLen + 10) * Math.cos(angle);
+                const ly = y + (drawLen + 10) * Math.sin(angle);
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.font = "bold 12px Arial";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(label, lx, ly);
+                ctx.restore();
+            }
+        }
+
+        function drawGraph(ctx, title, yLabel, dataKey, color, maxVal) {
+            ctx.clearRect(0, 0, 350, 130);
+            const margin = 40;
+            const width = 270;
+            const baseline = 70;
+
+            ctx.strokeStyle = "#555";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(margin, baseline); ctx.lineTo(margin + width, baseline);
+            ctx.moveTo(margin, 10); ctx.lineTo(margin, 120);
+            ctx.stroke();
+
+            ctx.fillStyle = "#000";
+            ctx.font = "11px Arial";
+            ctx.fillText(title, margin + 6, 16);
+            ctx.fillText(yLabel, 12, baseline - 48);
+
+            ctx.fillStyle = "#666";
+            ctx.fillText("0", margin - 12, baseline + 16);
+            ctx.fillText("2π", margin + width - 8, baseline + 16);
+
+            ctx.fillStyle = "#000";
+            ctx.font = "bold 11px Arial";
+            ctx.fillText("ωt", margin + width + 6, baseline + 4);
+
+            if (history.length < 2) return;
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            history.forEach((point, i) => {
+                const px = margin + (point.simTime / period) * width;
+                const py = baseline - (point[dataKey] / maxVal) * 40;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+        }
+
+        function animate(timestamp) {
+            if (lastTime === null) lastTime = timestamp;
+            let dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+            // 避免切換分頁回來時 dt 過大
+            if (dt > 0.05) dt = 0.05;
+
+            if (running) {
+                t += dt;
+                if (t >= period) {
+                    t -= period;
+                    history = [];
+                }
+            }
+
+            const phase = omega * t + phi;
+            const x = R * Math.cos(phase);
+            const v = -R * omega * Math.sin(phase);
+            const a = -omega * omega * x;
+            const v_circ = R * omega;
+            const a_circ = R * omega * omega;
+
+            if (running) {
+                history.push({ simTime: t, x, v, a });
+                outX.innerText = x.toFixed(1);
+                outV.innerText = v.toFixed(1);
+                outA.innerText = a.toFixed(1);
+            }
+
+            // --- 1. 圓周運動繪製 ---
+            ctx1.clearRect(0, 0, 450, 250);
+
+            // 入射平行光線
+            ctx1.save();
+            ctx1.strokeStyle = "#f5c400";
+            ctx1.fillStyle = "#f5c400";
+            ctx1.lineWidth = 1.5;
+            for (let i = -2; i <= 2; i++) {
+                const lx = centerX + i * (R / 1.5);
+                if (Math.abs(lx - centerX) <= R + 10) {
+                    ctx1.beginPath();
+                    ctx1.moveTo(lx, 8);
+                    ctx1.lineTo(lx, 34);
+                    ctx1.stroke();
+                    ctx1.beginPath();
+                    ctx1.moveTo(lx, 34);
+                    ctx1.lineTo(lx - 4, 28);
+                    ctx1.lineTo(lx + 4, 28);
+                    ctx1.closePath();
+                    ctx1.fill();
+                }
+            }
+            ctx1.restore();
+
+            // 參考座標軸
+            ctx1.save();
+            ctx1.strokeStyle = "#e0e0e0";
+            ctx1.setLineDash([3, 3]);
+            ctx1.beginPath();
+            ctx1.moveTo(centerX, centerY - R - 10);
+            ctx1.lineTo(centerX, 250);
+            ctx1.moveTo(centerX - R - 15, centerY);
+            ctx1.lineTo(centerX + R + 15, centerY);
+            ctx1.stroke();
+            ctx1.restore();
+
+            // 圓軌道
+            ctx1.beginPath();
+            ctx1.arc(centerX, centerY, R, 0, Math.PI * 2);
+            ctx1.strokeStyle = "#222";
+            ctx1.lineWidth = 1.5;
+            ctx1.stroke();
+
+            const bx = centerX + x;
+            const by = centerY - R * Math.sin(phase);
+
+            // 投影輔助虛線
+            ctx1.beginPath();
+            ctx1.setLineDash([3, 3]);
+            ctx1.strokeStyle = "#999";
+            ctx1.moveTo(bx, by);
+            ctx1.lineTo(bx, 250);
+            ctx1.stroke();
+            ctx1.setLineDash([]);
+
+            // 質點
+            ctx1.beginPath();
+            ctx1.arc(bx, by, 7, 0, Math.PI * 2);
+            ctx1.fillStyle = "#333";
+            ctx1.fill();
+
+            // 圓周切線速度與向心加速度向量
+            drawArrow(ctx1, bx, by, -phase - Math.PI / 2, v_circ * V_SCALE, "#0275d8", "v");
+            drawArrow(ctx1, bx, by, -phase + Math.PI, a_circ * A_SCALE, "#f0ad4e", "ac");
+
+            // --- 2. SHM 彈簧木塊繪製 ---
+            ctx2.clearRect(0, 0, 450, 150);
+            const shmY = 70;
+
+            // 平衡點 x = 0 標記
+            ctx2.save();
+            ctx2.strokeStyle = "#ccc";
+            ctx2.setLineDash([3, 3]);
+            ctx2.beginPath();
+            ctx2.moveTo(centerX, 15);
+            ctx2.lineTo(centerX, 130);
+            ctx2.stroke();
+            ctx2.fillStyle = "#666";
+            ctx2.font = "11px Arial";
+            ctx2.textAlign = "center";
+            ctx2.fillText("x = 0", centerX, 142);
+            ctx2.restore();
+
+            // 彈簧
+            ctx2.beginPath();
+            ctx2.strokeStyle = "#666";
+            ctx2.lineWidth = 2;
+            ctx2.moveTo(0, shmY);
+            const springEnd = bx - 20;
+            const coils = 20;
+            for (let i = 0; i <= coils; i++) {
+                const offset = (i === 0 || i === coils) ? 0 : (i % 2 === 0 ? 8 : -8);
+                ctx2.lineTo((springEnd / coils) * i, shmY + offset);
+            }
+            ctx2.stroke();
+
+            // 木塊
+            ctx2.fillStyle = "#d9534f";
+            ctx2.fillRect(bx - 20, shmY - 20, 40, 40);
+            ctx2.strokeStyle = "#000";
+            ctx2.lineWidth = 1.5;
+            ctx2.strokeRect(bx - 20, shmY - 20, 40, 40);
+
+            // SHM 投影向量
+            drawArrow(ctx2, bx, shmY, v >= 0 ? 0 : Math.PI, Math.abs(v) * V_SCALE, "#0275d8", "v");
+            drawArrow(ctx2, bx, shmY + 28, a >= 0 ? 0 : Math.PI, Math.abs(a) * A_SCALE, "#f0ad4e", "a");
+
+            // --- 3. 波形圖表 ---
+            drawGraph(cxX, "位置 x(t) = R cos(ωt + θ₀)", "x", "x", "#d9534f", R);
+            drawGraph(cxV, "速度 v(t) = -Rω sin(ωt + θ₀)", "v", "v", "#0275d8", R * omega);
+            drawGraph(cxA, "加速度 a(t) = -ω²x", "a", "a", "#f0ad4e", R * omega * omega);
+
+            requestAnimationFrame(animate);
+        }
+
+        document.getElementById('updateBtn').onclick = init;
+        document.getElementById('playBtn').onclick = () => {
+            running = !running;
+            if (running) lastTime = null;
+        };
+
+        init();
+        requestAnimationFrame(animate);
+    })();
+    </script>
+</body>
+</html>
